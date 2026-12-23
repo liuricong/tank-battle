@@ -1,0 +1,1468 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#231c58">
+  <title>弹射坦克 · Tank Battle</title>
+  <style>:root {
+  --ink:#181334;
+  --milk:#fff5d6;
+  --gold:#ffce38;
+  --dim:#312556;
+  --top:max(16px,env(safe-area-inset-top));
+  --bottom:max(12px,env(safe-area-inset-bottom));
+  --side:max(16px,env(safe-area-inset-left),env(safe-area-inset-right));
+  font-family:"PingFang SC","Microsoft YaHei",sans-serif;
+  color:var(--milk);
+  background:#241b52;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+}
+*{box-sizing:border-box;touch-action:none}
+body,h1,h2{margin:0}
+body{overflow:hidden}
+[hidden]{display:none!important}
+main,#vista{position:fixed;inset:0;width:100%;height:100%;height:100dvh}
+canvas{image-rendering:pixelated}
+button{
+  cursor:pointer;color:inherit;font:inherit;font-weight:900;
+  display:flex;align-items:center;justify-content:center;
+  border:0;background:none;padding:0;
+}
+button:focus-visible{outline:3px solid #fff;outline-offset:5px}
+button:active{translate:0 3px}
+svg{width:1.3em;height:1.3em;fill:currentColor}
+.defs{position:absolute;width:0;height:0}
+.corners,.tools,header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.corners{position:absolute;top:max(var(--top),3.7vh);left:max(var(--side),3vw);right:max(var(--side),3vw)}
+.key{
+  height:clamp(42px,6vh,54px);min-width:clamp(42px,6vh,54px);background:#392c68;
+  font-size:clamp(17px,2.55vh,23px);border:3px solid var(--ink);border-radius:9px;
+  box-shadow:0 3px var(--ink),inset 0 3px #675698,inset 0 -4px #251e51;
+}
+#record{gap:10px;padding:0 14px}
+#record span{font-size:.84em;font-weight:900;letter-spacing:1px}
+#record svg{width:1.42em;height:1.42em}
+h1{position:absolute;left:50%;width:min(91vw,76dvh);top:24%;transform:translate(-50%,-50%)}
+#logo{display:block;width:100%;transform:skew(-5deg)}
+.tag{display:flex;align-items:center;justify-content:center;gap:2.2%;margin-top:-.6%;filter:drop-shadow(0 3px var(--ink)) drop-shadow(2px 0 var(--ink)) drop-shadow(-2px 0 var(--ink)) drop-shadow(0 -2px var(--ink))}
+.tag svg{width:4.6%;height:auto;aspect-ratio:1}
+.tag .subtitle{width:48%;aspect-ratio:81/7;fill:var(--milk)}
+.tag i{width:12%;aspect-ratio:5;background:linear-gradient(#ffe278 35%,transparent 35% 65%,#ffac32 65%);clip-path:polygon(0 0,100% 0,100% 35%,85% 35%,85% 100%,28% 100%,28% 35%,0 35%)}
+.tag i:last-child{scale:-1 1}
+#menu{position:absolute;display:grid;justify-items:center;top:74%;width:100%;gap:clamp(9px,1.8dvh,24px)}
+.primary{
+  --edge:clamp(3px,.52vh,5px);
+  position:relative;gap:.48em;color:#381d37;letter-spacing:.08em;
+  width:clamp(216px,36vh,350px);height:clamp(57px,9dvh,86px);
+  font-size:clamp(23px,3.6vh,34px);font-weight:1000;-webkit-text-stroke:.035em;
+  border:var(--edge) solid #19122f;border-radius:12px;
+  background:linear-gradient(#ffe765 0 46%,#ffcf36 46%);
+  box-shadow:0 var(--edge) #130f2c,inset 0 var(--edge) #fff7ac,inset 0 calc(-1.55 * var(--edge)) #ee8523,inset 0 calc(-2.25 * var(--edge)) #ffab1e;
+  text-shadow:0 2px #fff284;
+  padding-bottom:.18em;
+}
+.primary svg{width:1em;height:1em;filter:drop-shadow(0 2px #fffb9c)}
+.primary:before,.primary:after{content:"";position:absolute;background:#fffab2;width:2.7%;height:8%;left:2.8%;top:16%}
+.primary:after{left:auto;right:2.8%;width:1.6%}
+.difficulty{display:flex;align-items:center;gap:.4em;text-shadow:0 2px var(--ink);font-size:clamp(16px,2.25vh,22px)}
+.difficulty button{width:2.8em;height:2.6em;color:#ffce46}
+.difficulty svg{width:.88em}
+#prev svg{scale:-1 1}
+#level{letter-spacing:.12em}
+@media(max-aspect-ratio:3/4){
+  h1{top:25%;width:94vw}
+  #menu{top:74%;gap:1.8vh}
+  .primary{width:min(68vw,315px);height:min(8.8dvh,74px);font-size:min(6.4vw,28px)}
+  .difficulty{font-size:min(4.6vw,20px)}
+  .tag{margin-top:1.5%}
+}
+@media(max-height:540px){
+  #menu{top:72.8%;gap:.7vh}
+  .primary{width:49vh;height:12.5vh;font-size:5.2vh}
+  .difficulty{font-size:3.9vh}
+  .corners{top:10px}
+  .key{height:38px;min-width:38px;font-size:16px}
+  .tools{gap:6px}
+}
+@media(hover:hover){button:hover{filter:brightness(1.12)}}
+
+/* Field and control deck */
+#battle{
+  --bar:clamp(45px,7vh,65px);
+  --deck:clamp(100px,21dvh,205px);
+  padding:var(--top) var(--side) var(--bottom);
+  display:grid;grid-template-rows:var(--bar) 1fr var(--deck);
+  background:linear-gradient(#191336bb,#1c1433e8 80%,#1a1435);
+  align-items:center;justify-items:center;
+}
+header{width:min(100%,810px);gap:4px}
+.scoreboard{display:flex;align-items:center;justify-content:space-evenly;gap:clamp(6px,3vw,30px);font-size:clamp(14px,2.3vh,22px);font-weight:bold}
+.scoreboard span{color:#77ddff;display:flex;align-items:center;gap:.45em;white-space:nowrap}
+.scoreboard span:last-child{color:#ff9177}
+.scoreboard span b{font:900 1.6em monospace;color:var(--milk)}
+.scoreboard small{display:grid;text-align:center;font-size:.78em;line-height:1.25;white-space:nowrap;letter-spacing:1px}
+#mode{color:#ffdb59}
+#arena{min-height:0;min-width:0;width:100%;height:100%;position:relative;display:grid;place-items:center}
+#field{position:absolute;border-radius:4px;outline:3px solid var(--ink);box-shadow:0 5px 0 #0e0a21}
+#notice{position:absolute;top:43%;color:var(--milk);background:#1b1539ed;font-size:clamp(18px,4vh,36px);font-weight:900;padding:.42em 1em;pointer-events:none;letter-spacing:.08em}
+.pad{position:absolute;bottom:calc(var(--bottom) + var(--deck)/2);transform:translateY(50%);border-radius:50%}
+#stick{
+  width:min(33vw,17dvh,154px);aspect-ratio:1;left:max(calc(50% - 290px),6%);
+  background:#302859;border:4px solid #100e29;
+  box-shadow:0 0 0 3px #52467c,inset 0 7px #231c43;
+  display:grid;place-items:center
+}
+#stick:before,#stick:after{content:"";position:absolute;width:90%;height:9%;background:#8c7eba;clip-path:polygon(0 50%,7% 0,7% 100%,0 50%,100% 50%,93% 0,93% 100%,100% 50%)}
+#stick:after{rotate:90deg}
+#stick div{width:54%;aspect-ratio:1;position:relative;z-index:1;background:#449dfa;box-shadow:0 4px #11224d,inset 0 5px #96e6ff,inset 0 -7px #2560cb;outline:3px solid #100d2e;border-radius:50%}
+#fire{
+  width:min(28vw,14dvh,124px);aspect-ratio:1;right:max(calc(50% - 277px),8%);
+  background:#f45743;box-shadow:0 0 0 4px #534477,inset 0 6px #ff9e65,inset 0 -9px #bd2542,0 5px #12102c;
+  border:5px solid #140f2e;
+}
+#fire svg{width:58%;height:58%;transform:rotate(40deg);filter:drop-shadow(2px 3px #a42b34)}
+#fire.held{filter:brightness(1.34);scale:.96}
+#hint{font-size:clamp(12px,min(3.7vw,1.8vh),17px);font-weight:700;text-align:center;line-height:1.8;color:#cfc0ef}
+footer{display:none;color:#ddd3f9;font-weight:bold}
+@media(orientation:landscape){
+  #battle{--bar:clamp(38px,9vh,60px);grid-template-rows:var(--bar) 1fr;padding-top:max(5px,env(safe-area-inset-top))}
+  .pad{bottom:30%}
+  #stick{left:max(4%,var(--side));width:min(16vw,30vh,150px)}
+  #fire{right:max(4%,var(--side));width:min(14vw,25vh,120px)}
+  #arena{width:60vw}
+  #hint{display:none}
+  header{width:100%}
+}
+@media(hover:hover) and (pointer:fine){
+  #battle{grid-template-rows:var(--bar) 1fr 38px}
+  #stick,#fire,#hint{display:none}
+  footer{display:block;font-size:clamp(12px,2vh,17px)}
+  #arena{width:100%}
+  #field{cursor:crosshair}
+}
+@media(max-width:374px){
+  :root{--side:10px}
+  .key{height:39px;min-width:39px;font-size:16px}
+  .scoreboard{gap:7px;font-size:14px}
+}
+dialog{
+  text-align:center;color:var(--milk);width:min(88vw,380px);padding:26px 20px;
+  background:#342957;border:4px solid var(--ink);border-radius:14px;
+  box-shadow:0 6px var(--ink),inset 0 0 0 3px #72629a;
+  max-height:95dvh;touch-action:pan-y
+}
+dialog::backdrop{background:#100b29aa}
+h2{color:#ffdb59;text-shadow:0 3px var(--ink);letter-spacing:.1em;font-size:27px}
+#message{line-height:1.7;font-weight:600;margin:18px 0 22px;touch-action:pan-y}
+#message p{margin:6px 0;text-align:left;touch-action:pan-y}
+#message b{color:#88deff}
+dialog .primary{width:80%;margin:auto;height:57px;font-size:21px}
+#back{margin:18px auto 0;height:36px}
+@media(max-height:450px){
+  dialog{padding:10px 16px;font-size:14px}
+  h2{font-size:21px}
+  #message{margin:8px 0 12px}
+  dialog .primary{height:45px;font-size:18px}
+  #back{margin-top:8px}
+}
+
+@media(max-height:390px) and (orientation:landscape){
+  #menu{top:72%}
+  #menu .primary{height:12dvh}
+  .difficulty{font-size:4dvh}
+}
+@media(prefers-reduced-motion:no-preference){
+  .ember{position:absolute;width:3px;height:3px;background:#ffdc6e;box-shadow:0 0 6px #ff7633;animation:rise 4s infinite;pointer-events:none}
+  @keyframes rise{
+    0%{opacity:0;transform:translate(0,0)}
+    20%{opacity:1}
+    60%{transform:translate(1vw,-6vh)}
+    100%{transform:translate(-.4vw,-11vh);opacity:0}
+  }
+}
+</style>
+</head>
+<body>
+  <svg class="defs" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="cup" viewBox="0 0 24 24"><path fill="#ff9a32" d="M5 3h14v9h-2v3h-3v4h4v3H6v-3h4v-4H7v-3H5z"/><path fill="#ffdc4a" d="M5 3h13v8h-2v2h-2v2h-4v-2H8v-2H6V7H3v3h2v2H3v-2H1V5h4zm13 2h5v5h-2V7h-3zm1 5h2v2h-2zM7 18h10v2H7z"/><path fill="#fffed8" d="M7 4h9v2H9v4H7z"/></symbol>
+    <symbol id="volume" viewBox="0 0 24 24"><path d="M2 9h4V7h2V5h2V3h3v18h-3v-2H8v-2H6v-2H2zM15 8h2v2h2v4h-2v2h-2zm3-4h2v2h-2zm2 2h2v3h-2zm2 3h2v6h-2zm-2 6h2v3h-2zm-2 3h2v2h-2z"/></symbol>
+    <symbol id="mute" viewBox="0 0 24 24"><path d="M2 9h4V7h2V5h2V3h3v18h-3v-2H8v-2H6v-2H2zm13-1h2v2h-2zm6 0h2v2h-2zm-4 2h4v4h-4zm-2 4h2v2h-2zm6 0h2v2h-2z"/></symbol>
+    <symbol id="question" viewBox="0 0 24 24"><path d="M7 3h10v2h2v6h-2v2h-3v3h-4v-5h3V9h2V7H9v2H5V5h2zm3 15h4v4h-4z"/></symbol>
+    <symbol id="triangle" viewBox="0 0 16 16"><path d="M3 1h2v1h2v1h2v2h2v1h2v1h2v2h-2v1h-2v1H9v2H7v1H5v1H3z"/></symbol>
+    <symbol id="pause" viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></symbol>
+    <symbol id="star" viewBox="0 0 16 16"><path fill="#ffb025" d="M7 0h2v2h1v2h1v1h5v2h-1v1h-1v1h-1v1h-1v2h1v4h-2v-1H9v-1H7v1H5v1H3v-4h1v-2H3V9H2V8H1V7H0V5h5V4h1V2h1z"/><path fill="#ffe45f" d="M7 0h2v2h1v2h1v1h5v1h-3v1h-2v1H9v1H6v1H4V9H3V8H2V7H1V6H0V5h5V4h1V2h1z"/></symbol>
+  </svg>
+  <canvas id="vista" aria-hidden="true"></canvas>
+  <main id="home">
+    <div class="corners">
+      <button id="record" class="key" aria-label="查看战绩"><svg><use href="#cup"/></svg><span id="wins">0 胜</span></button>
+      <div class="tools">
+        <button class="key audio" aria-label="关闭音效"><svg><use href="#volume"/></svg></button>
+        <button class="key" id="help" aria-label="玩法说明"><svg><use href="#question"/></svg></button>
+      </div>
+    </div>
+    <h1 aria-label="弹射坦克">
+      <canvas id="logo" width="201" height="63"></canvas>
+      <div class="tag"><i></i><svg><use href="#star"/></svg><svg viewBox="0 0 81 7" class="subtitle" aria-label="Tank Battle"></svg><svg><use href="#star"/></svg><i></i></div>
+    </h1>
+    <div id="menu">
+      <button class="primary" id="start"><svg><use href="#triangle"/></svg>开始对战</button>
+      <div class="difficulty">
+        <button id="prev" aria-label="上一难度"><svg><use href="#triangle"/></svg></button>
+        <strong id="level" aria-live="polite">普通难度</strong>
+        <button id="next" aria-label="下一难度"><svg><use href="#triangle"/></svg></button>
+      </div>
+    </div>
+  </main>
+  <main id="battle" hidden>
+    <header>
+      <button class="key audio" aria-label="关闭音效"><svg><use href="#volume"/></svg></button>
+      <div class="scoreboard"><span>我方 <b id="myScore">0</b></span><small><b id="round">第 1 回合</b><strong id="mode"></strong></small><span><b id="botScore">0</b> 电脑</span></div>
+      <button class="key" id="stop" aria-label="暂停"><svg><use href="#pause"/></svg></button>
+    </header>
+    <section id="arena"><canvas id="field" aria-label="对战地图"></canvas><div id="notice" hidden></div></section>
+    <div id="stick" class="pad" aria-label="移动摇杆"><div></div></div>
+    <button id="fire" class="pad" aria-label="开火和瞄准"><svg viewBox="0 0 32 32"><path d="M13 2h6v3h3v3h2v13H8V8h2V5h3zM8 23h16v4H8z"/><path d="M12 8h3v9h-3z" fill="#ffae52"/></svg></button>
+    <div id="hint">拖动移动<br>按住射击</div>
+    <footer>WASD / 方向键移动　·　空格连射　·　鼠标瞄准射击</footer>
+  </main>
+  <dialog id="panel">
+    <h2></h2><div id="message"></div>
+    <button id="confirm" class="primary"></button>
+    <button id="back" hidden>返回主界面</button>
+  </dialog>
+  <script>(() => {
+  // ../../ricochet/game.js
+  var cell = 40;
+  var rim = 10;
+  var cols = 9;
+  var rows = 12;
+  var W = cols * cell + 2 * rim;
+  var H = rows * cell + 2 * rim;
+  var size = 12;
+  var speed = 176;
+  var bullet = 3;
+  var half = cell / 2;
+  var shotLifetime = 7.5;
+  var maxBounces = 6;
+  var active = (s) => s.bounces <= maxBounces && s.age < shotLifetime;
+  var distance = (a, b) => Math.hypot(b.x - a.x, b.y - a.y);
+  var angle = (a, b) => Math.atan2(b.y - a.y, b.x - a.x);
+  var center = (x, y) => ({ x: rim + x * cell + half, y: rim + y * cell + half });
+  var index = (p) => Math.floor((p.y - rim) / cell) * cols + Math.floor((p.x - rim) / cell);
+  var position = (i) => center(i % cols, Math.floor(i / cols));
+  var layouts = [
+    [[2, 0, 2, 2], [2, 2, 4, 2], [5, 1, 5, 3], [7, 2, 9, 2], [0, 4, 2, 4], [3, 3, 3, 5], [3, 5, 5, 5], [6, 4, 8, 4], [7, 4, 7, 6], [0, 6, 1, 6]],
+    [[0, 2, 3, 2], [4, 0, 4, 2], [6, 1, 8, 1], [7, 1, 7, 3], [4, 3, 6, 3], [1, 3, 1, 5], [1, 5, 3, 5], [3, 4, 3, 5], [5, 5, 7, 5], [8, 4, 9, 4], [4, 5, 4, 6]],
+    [[1, 1, 1, 3], [1, 1, 3, 1], [4, 1, 6, 1], [6, 1, 6, 3], [8, 0, 8, 2], [0, 4, 2, 4], [3, 2, 3, 4], [3, 4, 5, 4], [7, 4, 9, 4], [6, 5, 6, 6], [2, 5, 2, 6], [3, 6, 6, 6]],
+    [[2, 0, 2, 2], [3, 1, 5, 1], [7, 1, 7, 3], [5, 3, 7, 3], [1, 3, 4, 3], [1, 3, 1, 4], [4, 3, 4, 5], [2, 5, 4, 5], [6, 4, 6, 6], [8, 4, 8, 5], [0, 6, 2, 6]]
+  ];
+  function maze(n) {
+    const walls = [];
+    const add = (x, y, a, b) => {
+      const rect2 = {
+        x: rim + Math.min(x, a) * cell - 5,
+        y: rim + Math.min(y, b) * cell - 5,
+        w: Math.abs(a - x) * cell + 10,
+        h: Math.abs(b - y) * cell + 10
+      };
+      if (!walls.some((w) => w.x === rect2.x && w.y === rect2.y && w.w === rect2.w && w.h === rect2.h)) walls.push(rect2);
+    };
+    for (const [x, y, a, b] of layouts[n % layouts.length]) {
+      add(x, y, a, b);
+      add(cols - x, rows - y, cols - a, rows - b);
+    }
+    return walls;
+  }
+  function blocked(walls, x, y, r) {
+    if (x < rim + r || y < rim + r || x > W - rim - r || y > H - rim - r) return true;
+    return walls.some((w) => x > w.x - r && x < w.x + w.w + r && y > w.y - r && y < w.y + w.h + r);
+  }
+  function clear(walls, from, to, r) {
+    const steps = Math.ceil(distance(from, to) / 6);
+    for (let i = 1; i < steps; i++) {
+      if (blocked(walls, from.x + (to.x - from.x) * i / steps, from.y + (to.y - from.y) * i / steps, r)) return false;
+    }
+    return !blocked(walls, to.x, to.y, r);
+  }
+  function graph(walls) {
+    return Array.from({ length: cols * rows }, (_, i) => [i - 1, i + 1, i - cols, i + cols].filter((j) => j >= 0 && j < cols * rows && distance(position(i), position(j)) === cell && clear(walls, position(i), position(j), size)));
+  }
+  function waypoint(g, avoid) {
+    const start2 = index(g.bot), end = index(g.player);
+    const queue = [end], toward = /* @__PURE__ */ new Map([[end, end]]);
+    for (const node of queue) {
+      if (node === start2) break;
+      for (const j of g.links[node]) if (j !== avoid && !toward.has(j)) {
+        queue.push(j);
+        toward.set(j, node);
+      }
+    }
+    if (avoid !== void 0 && !toward.has(start2)) return waypoint(g);
+    g.nextCell = toward.get(start2);
+    let next = start2;
+    while (next !== end && toward.has(next) && clear(g.walls, g.bot, position(toward.get(next)), size)) {
+      next = toward.get(next);
+    }
+    return position(next);
+  }
+  function tank(pos, team) {
+    return { ...pos, team, aim: team ? Math.PI / 2 : -Math.PI / 2, heading: 0, cooldown: 0, kick: 0, track: 0 };
+  }
+  var easy = { move: 40, reload: 1.7, react: 1.05, spread: 0.35, lead: 0, look: 0, range: 0 };
+  var normal = { move: 56, reload: 1.08, react: 0.48, spread: 0.16, lead: 0.48, look: 0.28, range: 175, rays: 32, banks: 1 };
+  var boosted = { move: 73, reload: 0.73, react: 0.19, spread: 0.08, lead: 0.82, look: 0.55, range: 235, rays: 56, banks: 1 };
+  var hard = { move: 86, reload: 0.51, react: 0.08, spread: 0.04, lead: 1, look: 0.8, range: 300, rays: 88, banks: 2 };
+  function newRound(round, difficulty, botDeaths = 0) {
+    const adapted = difficulty === 1 && botDeaths > 0;
+    const ai = adapted ? boosted : [easy, normal, hard][difficulty];
+    const walls = maze(round);
+    const player = tank(center(1, 10), 0), bot = tank(center(7, 1), 1);
+    return {
+      walls,
+      links: graph(walls),
+      player,
+      bot,
+      difficulty,
+      time: 0,
+      shots: [],
+      effects: [],
+      ai,
+      adapted,
+      rethink: 0,
+      target: bot,
+      evade: null,
+      pressure: 0,
+      detourUntil: 0,
+      scan: 0,
+      lock: 0,
+      winner: null,
+      events: []
+    };
+  }
+  function drive(g, who, other, x, y, dt) {
+    const length = Math.hypot(x, y);
+    who.cooldown = Math.max(0, who.cooldown - dt);
+    who.kick = Math.max(0, who.kick - dt);
+    if (length < 0.08) return;
+    const move2 = (who.team ? g.ai.move : 89) * dt / Math.max(1, length);
+    who.heading = Math.atan2(y, x) + Math.PI / 2;
+    advance(g, who, other, x * move2, y * move2);
+    who.track += length * move2;
+  }
+  function advance(g, who, other, dx, dy) {
+    const ax = who.x + dx, ay = who.y + dy;
+    if (!blocked(g.walls, ax, who.y, size) && distance({ x: ax, y: who.y }, other) > size * 2) who.x = ax;
+    if (!blocked(g.walls, who.x, ay, size) && distance({ x: who.x, y: ay }, other) > size * 2) who.y = ay;
+  }
+  function shell(t, a) {
+    const dx = Math.cos(a), dy = Math.sin(a);
+    return { x: t.x + dx * 8, y: t.y + dy * 8, dx, dy, team: t.team, bounces: 0, age: 0 };
+  }
+  function shoot(g, t, a) {
+    if (t.cooldown > 0) return;
+    t.cooldown = t.team ? g.ai.reload : 0.45;
+    t.kick = 0.11;
+    g.shots.push(shell(t, a));
+    g.events.push("shot");
+  }
+  var escapes = Array.from({ length: 8 }, (_, i) => ({ x: Math.cos(i * Math.PI / 4), y: Math.sin(i * Math.PI / 4) }));
+  function dodge(g, x, y, dt) {
+    const { bot, player, ai } = g;
+    const threats = g.shots.filter((s) => !s.team && distance(s, bot) < (speed + ai.move) * ai.look + 24);
+    if (!threats.length) return null;
+    const stride = Math.max(1, Math.round(1 / 30 / dt)), interval = stride * dt;
+    const paths = [];
+    for (const shot of threats) {
+      const s = { ...shot };
+      for (let i = 0; i < ai.look / interval; i++) {
+        for (let n = 0; n < stride; n++) bounce(g.walls, s, speed * dt);
+        s.age += interval;
+        if (!active(s)) break;
+        paths[i] ?? (paths[i] = []);
+        paths[i].push({ x: s.x, y: s.y });
+      }
+    }
+    function margin(dir) {
+      const pos = { x: bot.x, y: bot.y };
+      const step2 = ai.move * interval / Math.max(1, Math.hypot(dir.x, dir.y));
+      let closest = 24;
+      for (const shells of paths) {
+        advance(g, pos, player, dir.x * step2, dir.y * step2);
+        for (const s of shells) closest = Math.min(closest, distance(pos, s));
+      }
+      return closest;
+    }
+    let best = margin({ x, y }), choice = null;
+    if (best >= 20) return null;
+    for (const dir of escapes) {
+      const score2 = margin(dir);
+      if (score2 > best) {
+        best = score2;
+        choice = dir;
+      }
+    }
+    return choice;
+  }
+  function bounce(walls, s, step2) {
+    let hit = false;
+    if (blocked(walls, s.x + s.dx * step2, s.y, bullet)) {
+      s.dx *= -1;
+      hit = true;
+    } else s.x += s.dx * step2;
+    if (blocked(walls, s.x, s.y + s.dy * step2, bullet)) {
+      s.dy *= -1;
+      hit = true;
+    } else s.y += s.dy * step2;
+    if (hit) s.bounces++;
+    return hit;
+  }
+  function aimPath(g) {
+    const { x, y, aim: aim2 } = g.player;
+    const point2 = { x, y, dx: Math.cos(aim2), dy: Math.sin(aim2), bounces: 0 }, path = [];
+    for (let i = 0; i < 72; i++) {
+      bounce(g.walls, point2, 1.5);
+      if (point2.bounces > 1) break;
+      if (i > 10 && i % 5 === 0) path.push([point2.x, point2.y]);
+    }
+    return path;
+  }
+  function predict(g, vx, vy, time) {
+    const pos = { x: g.player.x, y: g.player.y };
+    const steps = Math.ceil(time * 20);
+    for (let i = 0; i < steps; i++) advance(g, pos, g.bot, vx * time / steps, vy * time / steps);
+    return pos;
+  }
+  function intercept(g, vx, vy) {
+    let target = g.player;
+    if (g.ai.lead && (vx || vy)) {
+      for (let i = 0; i < 4; i++) {
+        const flight = (distance(g.bot, target) - 8) / speed;
+        target = predict(g, vx, vy, Math.min(flight, 1.5) * g.ai.lead);
+      }
+    }
+    return target;
+  }
+  function bankShot(g, vx, vy, dt) {
+    const { ai, bot } = g;
+    const stride = Math.max(1, Math.round(1 / 30 / dt)), interval = dt * stride;
+    const targets = [];
+    for (let t = interval; t <= ai.range / speed; t += interval) {
+      targets.push(predict(g, vx, vy, Math.min(t, 1.5) * ai.lead));
+    }
+    let best = targets.length, aim2 = null;
+    for (let i = 0; i < ai.rays; i++) {
+      const dir = i * 2 * Math.PI / ai.rays, s = shell(bot, dir);
+      for (let j = 0; j < best; j++) {
+        for (let k = 0; k < stride; k++) bounce(g.walls, s, speed * dt);
+        if (s.bounces > ai.banks) break;
+        if (distance(s, targets[j]) < 11) {
+          best = j;
+          aim2 = dir;
+          break;
+        }
+      }
+    }
+    return aim2;
+  }
+  function computer(g, dt, vx, vy) {
+    const { bot: t, player: p, ai } = g;
+    const visible = clear(g.walls, t, p, bullet), range = distance(p, t);
+    const a = angle(t, p);
+    g.rethink -= dt;
+    g.scan -= dt;
+    const rethink = g.rethink <= 0;
+    if (rethink) g.target = waypoint(g, g.time < g.detourUntil ? g.avoid : void 0);
+    let x = g.target.x - t.x, y = g.target.y - t.y;
+    if (visible && range < (ai === hard ? 200 : 140)) {
+      const side = Math.sin(g.time * 2.3) > 0.1 ? 1 : -1;
+      const strafe = ai === hard ? 0.85 : 0.48;
+      x = -Math.sin(a) * side * strafe;
+      y = Math.cos(a) * side * strafe;
+    }
+    if (rethink) {
+      g.rethink = ai === hard ? 0.05 : ai === easy ? 0.12 : 0.09;
+      if (ai.look) g.evade = dodge(g, x, y, dt);
+      if (!visible && g.evade) g.pressure += g.rethink;
+      else g.pressure = Math.max(0, g.pressure - g.rethink * 0.35);
+      if (g.pressure > 0.35 && g.time >= g.detourUntil) {
+        g.avoid = g.nextCell;
+        g.detourUntil = g.time + 4;
+        g.pressure = 0;
+      }
+    }
+    if (g.evade) {
+      x = g.evade.x;
+      y = g.evade.y;
+    }
+    drive(g, t, p, x, y, dt);
+    g.lock = visible ? g.lock + dt : 0;
+    t.aim = visible ? a : Math.atan2(y, x);
+    if (visible && g.lock > ai.react) {
+      const target = intercept(g, vx, vy);
+      t.aim = angle(t, clear(g.walls, t, target, bullet) ? target : p);
+      if (!t.cooldown) shoot(g, t, t.aim + (Math.random() - 0.5) * ai.spread);
+    } else if (!visible && !t.cooldown && range < ai.range && g.scan <= 0) {
+      g.scan = ai === hard ? 0.12 : 0.22;
+      const dir = bankShot(g, vx, vy, dt);
+      if (dir !== null) {
+        t.aim = dir;
+        shoot(g, t, dir);
+      }
+    }
+  }
+  function tick(g, input, dt) {
+    g.effects = g.effects.filter((f) => (f.age += dt) < f.duration);
+    if (g.winner !== null) return;
+    g.time += dt;
+    const p = g.player, px = p.x, py = p.y;
+    drive(g, p, g.bot, input.x, input.y, dt);
+    if (input.aim != null) p.aim = input.aim;
+    else if (clear(g.walls, p, g.bot, bullet)) p.aim = angle(p, g.bot);
+    else if (Math.hypot(input.x, input.y) > 0.08) p.aim = Math.atan2(input.y, input.x);
+    if (input.fire) shoot(g, p, p.aim);
+    computer(g, dt, (p.x - px) / dt, (p.y - py) / dt);
+    for (const s of g.shots) {
+      s.age += dt;
+      const victim = s.team ? p : g.bot;
+      if (bounce(g.walls, s, speed * dt)) {
+        g.events.push("ping");
+        g.effects.push({ x: s.x, y: s.y, age: 0, duration: 0.19 });
+      }
+      if (!active(s)) continue;
+      if (distance(s, victim) < size + bullet) {
+        g.winner = s.team;
+        g.effects.push({ x: victim.x, y: victim.y, age: 0, duration: 1 });
+        g.shots = [];
+        g.events.push("boom");
+        return;
+      }
+    }
+    g.shots = g.shots.filter(active);
+  }
+
+  // ../../ricochet/art.js
+  function brushes(c) {
+    const box = (x, y, w, h, color) => {
+      c.fillStyle = color;
+      c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    };
+    const line = (x, y, a, b, color, t = 1) => {
+      const n = Math.ceil(Math.max(Math.abs(a - x), Math.abs(b - y), 1));
+      for (let i = 0; i <= n; i++) box(x + (a - x) * i / n, y + (b - y) * i / n, t, t, color);
+    };
+    const oval = (x, y, w, h, color) => {
+      for (let i = -h; i <= h; i++) {
+        const r = Math.round(w * Math.sqrt(1 - (i / (h + 0.22)) ** 2));
+        box(x - r, y + i, r * 2 + 1, 1, color);
+      }
+    };
+    const plate = (x, y, w, h, bevel, color) => {
+      for (let i = 0; i < h; i++) {
+        const d2 = Math.max(0, bevel - Math.min(i, h - 1 - i));
+        box(x + d2, y + i, w - 2 * d2, 1, color);
+      }
+    };
+    return { box, line, oval, plate };
+  }
+  function surface(w, h) {
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    return canvas;
+  }
+  var ink = "#16112f";
+  var white = "#fff6cf";
+  var blues = ["#242256", "#28399a", "#1e68dc", "#339dff", "#72ddff", "#c6ffff"];
+  var reds = ["#581d47", "#a52649", "#ea373e", "#ff6344", "#ffa360", "#fff0aa"];
+  function tank2(colors) {
+    const canvas = surface(100, 70);
+    const { box: b, line: l, oval: o, plate: p } = brushes(canvas.getContext("2d"));
+    const [dark, shadow, base, mid, light, hi] = colors;
+    l(23, 36, 17, 2, ink, 2);
+    l(24, 34, 18, 2, "#776486");
+    b(16, 1, 3, 3, ink);
+    b(17, 1, 2, 2, white);
+    for (let i = 0; i < 18; i++) {
+      const y = 4 + Math.round(Math.cos(i / 4) * 1.6);
+      const x = 1 + i;
+      b(x + Math.max(0, 4 - i), y, 1, 10, shadow);
+      b(x, y, 1, i < 4 ? i + 1 : 8, base);
+      b(x, y + 9 - Math.min(i, 4), 1, Math.min(i + 1, 4), base);
+      b(x, y, 1, i < 3 ? 1 : 3, i < 9 ? mid : light);
+    }
+    b(11, 5, 2, 6, hi);
+    b(9, 7, 6, 2, hi);
+    p(21, 48, 58, 21, 7, ink);
+    p(13, 46, 60, 24, 9, ink);
+    p(5, 45, 63, 25, 8, ink);
+    p(7, 47, 59, 21, 7, "#464265");
+    p(10, 50, 54, 16, 6, "#252040");
+    for (let i = 0; i < 12; i++) b(15 + i * 4, 66, 3, 2, "#79728b");
+    for (let i = 0; i < 4; i++) {
+      b(8 + i * 2, 56 + i * 3, 2, 2, "#827496");
+      b(65 - i * 2, 56 + i * 3, 2, 2, "#ff9875");
+    }
+    for (let i = 0; i < 5; i++) {
+      let x = 16 + i * 10, y = i === 0 || i === 4 ? 56 : 59;
+      o(x, y, 6, 6, ink);
+      o(x, y, 4, 4, "#68648d");
+      o(x, y + 1, 4, 3, "#3e365d");
+      b(x - 2, y - 3, 4, 1, "#a59abb");
+      b(x - 2, y - 1, 4, 4, ink);
+      b(x - 1, y, 2, 2, "#837897");
+    }
+    for (let i = 0; i < 5; i++) b(71 - i, 56 + 2 * i, 6, 1, i < 3 ? "#69577b" : "#3f3658");
+    p(5, 37, 70, 16, 5, ink);
+    p(15, 39, 66, 17, 5, ink);
+    p(9, 39, 66, 12, 4, base);
+    p(14, 39, 57, 4, 1, hi);
+    p(56, 41, 21, 13, 3, shadow);
+    b(59, 43, 16, 4, mid);
+    b(61, 44, 10, 2, light);
+    b(62, 49, 9, 3, dark);
+    b(64, 49, 6, 1, ink);
+    for (const x of [2, 50, 72]) {
+      p(x, 44, x === 2 ? 53 : 10, 10, 2, ink);
+      p(x + 2, 45, x === 2 ? 49 : 6, 6, 1, shadow);
+      b(x + 2, 45, x === 2 ? 49 : 6, 2, light);
+      b(x + 2, 47, x === 2 ? 49 : 6, 2, mid);
+      if (x !== 2) {
+        b(x + 2, 47, 5, 4, "#ffac49");
+        b(x + 3, 47, 4, 3, "#ffffdf");
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      let x = 9 + i * 10;
+      b(x, 46, 1, 5, dark);
+      b(x + 1, 47, 1, 3, base);
+      b(x + 7, 48, 1, 1, hi);
+    }
+    p(5, 33, 13, 13, 2, ink);
+    b(7, 35, 9, 9, dark);
+    for (let i = 0; i < 3; i++) b(7, 35 + 3 * i, 9, 1, "#83778d");
+    for (let x = 50; x <= 98; x++) {
+      const y = 31 - Math.floor((x - 50) * 0.32);
+      const sleeve = x > 85 || x < 65;
+      const h = sleeve ? 7 : 5;
+      b(x, y - h, 1, h * 2 + 1, ink);
+      if (x > 96) continue;
+      const seam = x === 85 || x === 65 || x === 86 || x === 64;
+      if (seam) continue;
+      b(x, y - h + 2, 1, h * 2 - 3, sleeve ? shadow : "#49486a");
+      b(x, y - h + 2, 1, h - 1, sleeve ? mid : "#8b86a3");
+      b(x, y - h + 2, 1, 2, sleeve ? light : "#f1daaf");
+      if (x === 95 || x === 96) b(x, y - 4, 1, 9, dark);
+      if (x === 89 || x === 90) b(x, y - 5, 1, 10, hi);
+    }
+    p(25, 12, 23, 10, 3, ink);
+    b(28, 14, 16, 5, shadow);
+    b(28, 14, 15, 2, light);
+    p(40, 10, 13, 11, 2, ink);
+    b(42, 12, 9, 6, base);
+    b(43, 12, 8, 2, hi);
+    b(45, 14, 6, 3, ink);
+    b(48, 14, 3, 2, "#8ffbff");
+    p(14, 17, 47, 27, 7, ink);
+    p(16, 19, 43, 23, 6, dark);
+    p(16, 19, 42, 21, 6, base);
+    p(18, 19, 39, 15, 5, mid);
+    p(19, 19, 36, 8, 4, light);
+    b(23, 19, 29, 2, hi);
+    b(22, 24, 26, 3, mid);
+    b(18, 29, 31, 8, base);
+    b(20, 36, 30, 4, shadow);
+    b(23, 39, 30, 2, dark);
+    l(45, 20, 51, 26, hi, 2);
+    b(51, 27, 2, 10, light);
+    l(48, 21, 54, 27, light, 2);
+    b(54, 27, 4, 10, shadow);
+    p(54, 25, 9, 14, 3, ink);
+    b(56, 28, 5, 8, shadow);
+    b(56, 28, 5, 2, hi);
+    b(57, 30, 4, 3, mid);
+    for (let i = 0; i < 3; i++) {
+      b(20 + 2 * i, 29, 1, 5, dark);
+      b(21 + 2 * i, 29, 1, 5, mid);
+    }
+    const star = [2, 2, 4, 4, 14, 12, 10, 8, 8, 10, 10];
+    star.forEach((w, i) => b(36 - w / 2, 24 + i, w, 1, white));
+    b(35, 33, 2, 2, base);
+    b(33, 34, 6, 1, base);
+    b(46, 33, 2, 2, shadow);
+    b(46, 33, 2, 1, hi);
+    return canvas;
+  }
+  var heroes = [tank2(blues), tank2(reds)];
+  function randomStream(seed) {
+    return () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296;
+  }
+  function paintVista(canvas) {
+    const W2 = canvas.clientWidth, H2 = canvas.clientHeight;
+    const unit = Math.max(1, Math.min(W2 / 230, H2 / 320));
+    const w = canvas.width = Math.round(W2 / unit), h = canvas.height = Math.round(H2 / unit);
+    const c = canvas.getContext("2d"), { box: b, line: l, oval: o } = brushes(c);
+    c.imageSmoothingEnabled = false;
+    const rand = randomStream(801), r = (n) => Math.floor(rand() * n);
+    const cx = w >> 1, horizon = Math.round(h * 0.586), ground = Math.round(h * 0.675);
+    const sky = c.createLinearGradient(0, 0, 0, horizon);
+    ["#231c58", "#493593", "#8750b1", "#da64a0", "#ff9172", "#ffca76"].forEach((col, i) => sky.addColorStop(i / 5, col));
+    b(0, 0, w, h, sky);
+    for (let i = 0; i < w * h / 1070; i++) {
+      let x = r(w), y = r(horizon * 0.73);
+      b(x, y, 1, 1, ["#ffa9bc", "#b998f7", "#fff2ce"][r(3)]);
+      if (r(9) === 1) {
+        b(x - 1, y, 3, 1, "#ffe9b9");
+        b(x, y - 2, 1, 5, "#ffdfc3");
+      }
+    }
+    const radius = Math.round(Math.min(w * 0.135, h * 0.105)), sunY = horizon - Math.round(radius * 0.78);
+    const glow = c.createRadialGradient(cx, sunY, radius * 0.7, cx, sunY, radius * 2.6);
+    glow.addColorStop(0, "#ffde78ab");
+    glow.addColorStop(1, "#ff9d6200");
+    b(0, 0, w, h, glow);
+    for (let i = -radius; i <= radius; i++) {
+      let a = Math.round(Math.sqrt(radius * radius - i * i));
+      if (i < 0 || i % 6 < Math.max(3, 6 - i / 7)) b(cx - a, sunY + i, a * 2 + 1, 1, i < 0 ? "#fffbb0" : "#ffe888");
+    }
+    function cloud(x, y, s, top, body, rim2) {
+      const lumps = Array.from({ length: 10 }, () => [r(s), r(s * 0.11) + 2]);
+      for (let i = -5; i < s + 5; i++) {
+        const elevation = Math.round(Math.max(0, ...lumps.map(([a, m]) => Math.sqrt(Math.max(0, m * m - ((a - i) * 0.58) ** 2)))));
+        if (!elevation) continue;
+        b(x + i, y - elevation, 1, elevation, top);
+        if (elevation > 3) b(x + i, y - elevation + 3, 1, elevation - 3, body);
+        b(x + i, y, 1, 1, rim2);
+      }
+      for (let j = 0; j < 10; j++) b(x + r(s * 1.3) - s * 0.15, y + r(6) - 2, r(s * 0.3) + 1, 1, j % 2 ? top : rim2);
+    }
+    for (let side = 0; side < 2; side++) {
+      c.save();
+      if (side) {
+        c.translate(w, 0);
+        c.scale(-1, 1);
+      }
+      cloud(-24, h * (0.27 - side * 0.064), w * 0.27, "#bc68b4", "#9351aa", "#e583b3");
+      cloud(-25, h * (0.406 + side * 0.038), w * 0.35, "#ffad95", "#ea779b", "#ffc088");
+      cloud(w * 0.24, h * (0.457 - side * 0.072), w * 0.12, "#ffb28a", "#f88687", "#ffbd86");
+      c.restore();
+    }
+    for (let j = 0; j < 45; j++) {
+      let x = r(w), y = horizon - r(h * 0.145);
+      if (Math.abs(cx - x) > radius * 0.88) b(x, y, r(23) + 2, 1, "#ffcb8e91");
+    }
+    const water = c.createLinearGradient(0, horizon, 0, ground + 23);
+    water.addColorStop(0, "#ffb174");
+    water.addColorStop(0.4, "#ed6d83");
+    water.addColorStop(1, "#5b3889");
+    b(0, horizon, w, h, water);
+    for (let j = 0; j < 220; j++) {
+      const dy = r(ground - horizon + 23);
+      b(cx + (rand() - 0.5) * (radius * 2 + dy) - 6, horizon + dy, 2 + r(13), 1, ["#ffe071", "#fff494", "#ff9372"][r(3)]);
+    }
+    const ridge = (layer, col, shade, edge) => {
+      let noise = 0;
+      for (let i = 0; i < w; i++) {
+        noise = noise * 0.91 + rand() * 2 - 1;
+        const u = Math.abs(i - cx) / cx;
+        const peak = Math.abs(Math.sin(i * 0.038 + layer * 2)) + Math.sin(i * 0.103 + layer) * 0.34;
+        const y = Math.round(horizon + layer * h * 0.046 - u * h * (0.17 + 0.024 * layer) - peak * 7 + noise);
+        const bottom = horizon + layer * 6 + Math.round(u * 4);
+        if (y >= bottom) continue;
+        b(i, y, 1, bottom - y, col);
+        b(i, y, 1, 1, edge);
+        let fall = Math.round(peak * 6 + 4 * Math.sin(i * 0.41) + r(4));
+        if (fall > 0) l(i, y + 1, i + (i < cx ? -1 : 1) * fall, y + fall, shade);
+        if (i % 3 === 0) b(i, bottom, r(10) + 1, 1, col);
+      }
+    };
+    ridge(0, "#ca6285", "#e67986", "#ff9981");
+    ridge(1, "#8f4c91", "#a45290", "#e07994");
+    ridge(2, "#553676", "#653c82", "#a8588e");
+    function pine(x, y, size2, col) {
+      b(x - 1, y - size2, 2, size2, col);
+      for (let i = 1; i < size2 * 0.91; i++) {
+        const a = Math.floor(i * 0.23 * (1 - i % 5 * 0.08)) + r(2);
+        b(x - a, y - size2 + i, a * 2 + 1, 1, col);
+      }
+    }
+    for (let side = 0; side < 2; side++) {
+      c.save();
+      if (side) {
+        c.translate(w, 0);
+        c.scale(-1, 1);
+      }
+      const x = Math.round(w * 0.082), y = Math.round(h * (side ? 0.327 : 0.345));
+      const mast = "#432c65";
+      for (let i = 0; i < 6; i++) {
+        let a = i + 2;
+        l(x - a, y + i * 9, x + a + 1, y + i * 9 + 9, mast);
+        l(x + a, y + i * 9, x - a - 1, y + i * 9 + 9, mast);
+        b(x - a, y + i * 9, 2 * a, 1, mast);
+      }
+      l(x - 2, y, x - 9, y + 64, mast, 2);
+      l(x + 2, y, x + 9, y + 64, mast, 2);
+      b(x, y - 12, 1, 14, mast);
+      b(x - 1, y - 12, 3, 2, "#ffd379");
+      for (let j = 0; j < 2; j++) {
+        b(x - 8 - j * 2, y + 7 + j * 12, 17 + j * 4, 2, mast);
+        for (let i = 0; i < x + 7; i++) b(i, y + 8 + j * 12 + Math.sin((i + 10) / (x + 16) * Math.PI) * 9, 1, 1, mast);
+      }
+      const end = w * 0.455;
+      for (let i = 0; i < end; i++) {
+        const y2 = ground + 17 - (1 - i / end) * h * 0.18 + Math.sin(i * 0.066) * 4;
+        b(i, y2, 1, h, "#342454");
+        if (i % 3 === 0) pine(i, y2 + 5, 8 + r(18), "#342454");
+        if (i % 13 === 0) pine(i, y2 + 22, 12 + r(29), "#211943");
+      }
+      c.restore();
+    }
+    b(0, ground + Math.round(h * 0.072), w, h, ink);
+    const tw = Math.round(Math.min(w * 0.44, h * 0.39)), th = Math.round(tw * 0.7);
+    for (let side = 0; side < 2; side++) {
+      c.save();
+      if (side) {
+        c.translate(w, 0);
+        c.scale(-1, 1);
+      }
+      let tx = Math.round(Math.min(w * 0.16, cx - tw - w * 0.046)), end = Math.round(tx + tw * 0.86);
+      for (let i = 0; i < end + 18; i++) {
+        let drop = i > end ? (i - end) * 2 : 0;
+        const y = ground + drop + r(3) - 1;
+        b(i, y, 1, h, ink);
+        b(i, y, 1, 7 + r(4), "#492753");
+        b(i, y, 1, 3 + r(4), "#974360");
+        b(i, y, 1, r(3) + 1, "#ff9057");
+        if (r(3) === 0) b(i, y - r(5), 1, 5, "#e06847");
+      }
+      for (let i = 0; i < end; i += r(9) + 4) {
+        const y = ground + 6 + r(10), d2 = r(13) + 5;
+        l(i, y, i - d2 * 0.58, y + d2, "#2f1e47", r(7) + 2);
+        b(i, y, r(6) + 1, 2, "#63315b");
+      }
+      for (let i = 0; i < end * 0.74; i++) {
+        let x = r(end), y = ground + 17 + r(h * 0.31);
+        b(x, y, r(8) + 1, r(3) + 1, r(2) ? "#2e204b" : "#211a40");
+      }
+      b(tx + tw * 0.08, ground - 1, tw * 0.69, 4, ink);
+      c.drawImage(heroes[side], tx, ground - th, tw, th);
+      for (let i = 0; i < 26; i++) {
+        const x = r(tx + 6), y = ground + r(8);
+        l(x, y, x + r(9) - 6, y - r(16), i % 4 ? "#231635" : "#aa4954", 2);
+      }
+      c.restore();
+    }
+    for (let j = 0; j < w / 6; j++) {
+      const x = r(w), y = ground + r(h - ground);
+      if (Math.abs(x - cx) < Math.min(w * 0.34, h * 0.25)) continue;
+      b(x, y, 1 + r(2), 1 + r(2), ["#f47952", "#a13852", "#68315c", "#ffb851"][r(4)]);
+    }
+  }
+  function paintTitle(canvas) {
+    const mask = surface(190, 48), m = mask.getContext("2d");
+    const { box: b, line: l } = brushes(m), t = "#fff";
+    b(1, 4, 14, 6, t);
+    b(10, 6, 5, 12, t);
+    b(2, 14, 13, 5, t);
+    b(2, 15, 5, 10, t);
+    b(1, 22, 14, 5, t);
+    b(10, 24, 5, 14, t);
+    b(5, 36, 9, 5, t);
+    l(19, 2, 22, 6, t, 5);
+    l(34, 2, 31, 6, t, 5);
+    b(17, 8, 23, 5, t);
+    b(17, 9, 5, 18, t);
+    b(35, 9, 5, 18, t);
+    b(21, 16, 15, 4, t);
+    b(17, 23, 23, 5, t);
+    b(26, 9, 5, 33, t);
+    b(16, 31, 25, 5, t);
+    m.translate(47, 0);
+    l(9, 1, 7, 5, t, 5);
+    b(3, 5, 18, 5, t);
+    b(3, 5, 5, 22, t);
+    b(16, 5, 5, 36, t);
+    b(6, 13, 11, 4, t);
+    b(6, 20, 11, 4, t);
+    b(0, 26, 20, 4, t);
+    l(0, 36, 16, 25, t, 5);
+    b(10, 37, 10, 5, t);
+    b(23, 10, 18, 5, t);
+    b(32, 2, 5, 39, t);
+    b(26, 37, 10, 5, t);
+    l(23, 19, 25, 26, t, 5);
+    m.translate(47, 0);
+    b(5, 3, 6, 31, t);
+    b(0, 12, 15, 6, t);
+    l(0, 33, 10, 30, t, 6);
+    b(17, 4, 23, 6, t);
+    b(17, 4, 6, 27, t);
+    b(34, 4, 6, 27, t);
+    b(19, 15, 19, 5, t);
+    b(17, 26, 23, 6, t);
+    b(14, 35, 28, 6, t);
+    m.translate(47, 0);
+    b(0, 6, 41, 6, t);
+    b(18, 1, 6, 15, t);
+    b(4, 15, 33, 5, t);
+    b(4, 16, 6, 12, t);
+    b(31, 16, 6, 12, t);
+    b(4, 24, 33, 5, t);
+    l(12, 28, 11, 33, t, 6);
+    l(11, 32, 2, 37, t, 6);
+    b(23, 28, 6, 12, t);
+    b(25, 36, 16, 6, t);
+    b(36, 32, 6, 8, t);
+    const c = canvas.getContext("2d");
+    c.imageSmoothingEnabled = false;
+    function stamp(dx, dy, spread, col) {
+      m.fillStyle = col;
+      m.globalCompositeOperation = "source-in";
+      m.setTransform(1, 0, 0, 1, 0, 0);
+      m.fillRect(0, 0, 190, 48);
+      for (let j = -spread; j <= spread; j++) for (let i = -spread; i <= spread; i++) {
+        if (Math.hypot(i, j) <= spread + 0.4) c.drawImage(mask, 9 + i + dx, 4 + j + dy);
+      }
+    }
+    for (let i = 10; i >= 0; i -= 2) stamp(-i / 3 | 0, i, 4, ink);
+    for (let i = 7; i >= 0; i--) stamp(-i / 3 | 0, i, 2, i > 4 ? "#983240" : "#ea6329");
+    stamp(0, 1, 2, ink);
+    stamp(0, 0, 1, ink);
+    const g = m.createLinearGradient(0, 1, 0, 43);
+    ["#fffff3", "#fff4ca", "#ffda64", "#ffb631", "#ff9024"].forEach((v, i) => g.addColorStop(i / 4, v));
+    stamp(0, 1, 0, "#ff8d27");
+    stamp(0, -1, 0, white);
+    stamp(0, 0, 0, g);
+  }
+
+  // ../../ricochet/render.js
+  var black = "#100e28";
+  var cream = "#fffbd3";
+  var rect = (c, x, y, w, h, color) => {
+    c.fillStyle = color;
+    c.fillRect(x, y, w, h);
+  };
+  var map = document.createElement("canvas");
+  map.width = W;
+  map.height = H;
+  function paintMap(g) {
+    const c = map.getContext("2d");
+    const b = (...args) => rect(c, ...args);
+    b(0, 0, W, H, black);
+    for (let y = rim; y < H - rim; y += cell) {
+      for (let x = rim; x < W - rim; x += cell) {
+        b(x, y, 40, 40, "#242040");
+        b(x + 1, y + 1, 39, 39, "#3d355d");
+        b(x + 1, y + 2, 39, 38, "#332e51");
+        for (let i = 0; i < 6; i++) {
+          const dx = (x * y + 13 * i + x + i * i) % 34, dy = (x + y * i + 7 * i * i) % 35;
+          b(x + dx + 2, y + dy + 2, i % 4 + 1, 2, i % 2 ? "#3c3458" : "#2d294c");
+        }
+        b(x + 2, y + 2, 2, 2, "#51436a");
+        b(x + 37, y + 37, 2, 2, "#25203f");
+      }
+    }
+    for (let team = 0; team < 2; team++) {
+      c.save();
+      if (team) {
+        c.translate(W, H);
+        c.rotate(Math.PI);
+      }
+      const col = team ? "#ff7765" : "#54d8ff";
+      for (let i = 0; i < 3; i++) for (let j = -9; j <= 9; j++) b(70 + j, 434 + Math.abs(j) * 0.6 + i * 9, 1, 4, col + "60");
+      b(19, H - 7, 105, 4, col);
+      b(3, H - 120, 4, 100, col);
+      c.restore();
+    }
+    for (const w of g.walls) b(w.x - 2, w.y - 2, w.w + 4, w.h + 8, "#191634");
+    function block(x, y, w, h) {
+      b(x, y, w, h, "#565180");
+      b(x, y, w, h - 3, "#aaa4d3");
+      b(x, y, w, 2, "#e5dbff");
+      b(x, y, 2, h - 3, "#cdc1ee");
+      b(x + w - 2, y + 2, 2, h - 3, "#726a9c");
+      for (let i = 20; i < Math.max(w, h) - 6; i += 40) {
+        if (w > h) {
+          b(x + i, y, 2, h, "#534774");
+          b(x + i + 2, y + 1, 1, h - 4, "#d7cdf3");
+        } else {
+          b(x, y + i, w, 2, "#534774");
+          b(x, y + i + 2, w - 2, 1, "#d7cdf3");
+        }
+      }
+    }
+    const joints = /* @__PURE__ */ new Set();
+    for (const { x, y, w, h } of g.walls) {
+      block(x, y, w, h);
+      joints.add(x + y * W);
+      joints.add(x + w - 10 + (y + h - 10) * W);
+    }
+    for (const n of joints) {
+      const x = n % W, y = Math.floor(n / W);
+      b(x - 1, y - 1, 12, 12, "#514771");
+      b(x, y, 10, 9, "#bdb3df");
+      b(x, y, 10, 2, "#eee4ff");
+      b(x + 3, y + 3, 4, 4, "#625784");
+      b(x + 3, y + 3, 3, 2, "#847aaa");
+    }
+    for (let side = 0; side < 4; side++) {
+      c.save();
+      if (side === 1) {
+        c.translate(W, 0);
+        c.rotate(Math.PI / 2);
+      }
+      if (side === 2) {
+        c.translate(W, H);
+        c.rotate(Math.PI);
+      }
+      if (side === 3) {
+        c.translate(0, H);
+        c.rotate(-Math.PI / 2);
+      }
+      const n = side % 2 ? H : W;
+      for (let i = 10; i < n - 10; i += 40) {
+        b(i, 1, 39, 8, "#575382");
+        b(i, 1, 39, 2, "#9283ba");
+        b(i + 3, 4, 33, 3, "#39355e");
+        if (i === 10 || i === n - 50 || Math.abs(i + 20 - n / 2) < 21) {
+          for (let j = 0; j < 4; j++) for (let k = 0; k < 5; k++) b(i + 5 + j * 8 + k, 7 - k, 4, 1, "#ffbf45");
+        } else if (i < n / 3 || i > n * 0.65) {
+          b(i + 6, 4, 27, 3, side === 1 || side === 0 ? "#ff7560" : "#60dfff");
+        }
+      }
+      c.restore();
+    }
+  }
+  function chassis(c, t, time, turned2) {
+    const [dark, shade, base, mid, light, hi] = t.team ? reds : blues;
+    const b = (...args) => rect(c, ...args);
+    c.save();
+    c.translate(Math.round(t.x), Math.round(t.y));
+    c.rotate(t.heading);
+    for (let x of [-13, 6]) {
+      b(x, -12, 7, 26, black);
+      for (let i = -11; i < 11; i += 4) {
+        const y = i + Math.floor(t.track) % 4;
+        b(x + 1, y, 5, 2, "#746b93");
+        b(x + 1, y, 2, 2, "#aea2bd");
+      }
+    }
+    b(-8, -13, 16, 26, black);
+    b(-9, -11, 18, 21, shade);
+    b(-9, -11, 18, 18, mid);
+    b(-8, 8, 16, 2, base);
+    b(-8, -11, 16, 2, light);
+    b(-8, -12, 4, 3, cream);
+    b(4, -12, 4, 3, cream);
+    c.rotate(t.aim + Math.PI / 2 - t.heading);
+    const gun = -21 + Math.round(36 * t.kick);
+    b(-4, gun, 8, 19, black);
+    b(-2, gun + 1, 4, 13, mid);
+    b(-2, gun + 2, 2, 12, hi);
+    b(-5, gun, 10, 6, black);
+    b(-4, gun + 1, 8, 3, light);
+    b(-9, -8, 18, 16, black);
+    b(-7, -10, 14, 20, black);
+    b(-7, -7, 14, 14, base);
+    b(-6, -8, 12, 3, hi);
+    b(-7, -5, 3, 9, light);
+    b(5, -5, 2, 11, shade);
+    b(-5, 5, 10, 3, dark);
+    b(-4, -2, 8, 3, hi);
+    b(-1, -4, 2, 7, hi);
+    c.restore();
+    c.save();
+    c.translate(t.x, t.y);
+    if (turned2) c.rotate(-Math.PI / 2);
+    if (!t.team) {
+      const y = -29 + Math.floor(Math.sin(time * 5) * 2);
+      for (let i = 0; i < 6; i++) b(i - 6, y + i, 12 - i * 2, 1, "#6df6ff");
+    }
+    c.restore();
+  }
+  function render(canvas, g, turned2) {
+    const c = canvas.getContext("2d");
+    c.imageSmoothingEnabled = false;
+    c.save();
+    if (turned2) {
+      c.translate(H, 0);
+      c.rotate(Math.PI / 2);
+    }
+    c.drawImage(map, 0, 0);
+    const b = (...args) => rect(c, ...args);
+    if (g.winner === null) {
+      for (const [x, y] of aimPath(g)) b(Math.round(x) - 1, Math.round(y) - 1, 3, 3, "#adfaffad");
+    }
+    for (const t of [g.player, g.bot]) {
+      if (g.winner === null || g.winner === t.team) chassis(c, t, g.time, turned2);
+    }
+    for (const s of g.shots) {
+      c.save();
+      c.translate(s.x, s.y);
+      c.rotate(Math.atan2(s.dy, s.dx));
+      const color = s.team ? "#ff6345" : "#4cdfff";
+      b(-16, -2, 16, 4, color + "50");
+      b(-10, -3, 12, 6, color + "90");
+      b(-4, -4, 8, 8, color);
+      b(-2, -3, 5, 6, cream);
+      c.restore();
+    }
+    for (const f of g.effects) {
+      const t = f.age / f.duration, blast = f.duration > 0.5;
+      const radius = (blast ? 46 : 13) * Math.sqrt(t);
+      for (let i = 0; i < (blast ? 32 : 8); i++) {
+        let a = i * 2.4, r = radius * (1 - i % 5 / 10), s = Math.ceil((1 - t) * (blast ? 12 : 4));
+        b(
+          Math.round(f.x + r * Math.sin(a) - s / 2),
+          Math.round(f.y + r * Math.cos(a) - s / 2),
+          s,
+          s,
+          [cream, "#ffca36", "#ff7140", "#df3f4c"][Math.floor(t * 3 + i % 2)]
+        );
+      }
+    }
+    c.restore();
+  }
+
+  // ../../ricochet/main.js
+  var $ = (id) => document.getElementById(id);
+  paintTitle($("logo"));
+  for (let i = 0; i < 24; i++) {
+    const ember = document.createElement("i");
+    ember.className = "ember";
+    ember.style.left = i * 37 % 100 + "%";
+    ember.style.top = 68 + i % 5 * 2 + "%";
+    ember.style.animationDelay = -(i * 13 % 40) / 10 + "s";
+    $("home").prepend(ember);
+  }
+  var glyphs = {
+    T: [31, 31, 4, 4, 4, 4, 4],
+    A: [14, 27, 27, 31, 27, 27, 27],
+    N: [17, 25, 29, 31, 23, 19, 17],
+    K: [27, 27, 30, 28, 30, 27, 27],
+    B: [30, 27, 27, 30, 27, 27, 30],
+    L: [24, 24, 24, 24, 24, 31, 31],
+    E: [31, 24, 24, 30, 24, 24, 31]
+  };
+  var d = "";
+  for (const [i, ch] of [..."TANK BATTLE"].entries()) {
+    glyphs[ch]?.forEach((row, y) => {
+      for (let x = 0; x < 5; x++) if (row & 16 >> x) d += "M" + (i * 7.6 + x) + " " + y + "h1v1h-1z";
+    });
+  }
+  document.querySelector(".subtitle").innerHTML = '<path d="' + d + '"/>';
+  var field = $("field");
+  var panel = $("panel");
+  var levels = ["\u7B80\u5355", "\u666E\u901A", "\u56F0\u96BE"];
+  var stats = { played: 0, wins: 0, level: 1, sound: true };
+  try {
+    Object.assign(stats, JSON.parse(localStorage.getItem("tank-battle-v1")));
+  } catch {
+  }
+  function refresh() {
+    $("wins").textContent = stats.wins + " \u80DC";
+    $("level").textContent = levels[stats.level] + "\u96BE\u5EA6";
+    for (const el of document.querySelectorAll(".audio")) {
+      el.querySelector("use").setAttribute("href", stats.sound ? "#volume" : "#mute");
+      el.setAttribute("aria-label", stats.sound ? "\u5173\u95ED\u97F3\u6548" : "\u5F00\u542F\u97F3\u6548");
+    }
+    try {
+      localStorage.setItem("tank-battle-v1", JSON.stringify(stats));
+    } catch {
+    }
+  }
+  refresh();
+  var audio;
+  function enableAudio() {
+    if (!stats.sound) return;
+    try {
+      audio ?? (audio = new AudioContext());
+      if (audio.state === "suspended") audio.resume().catch(() => {
+      });
+    } catch {
+    }
+  }
+  function note(freq, to, length, volume = 0.04, delay = 0) {
+    if (!stats.sound || !audio) return;
+    const osc = audio.createOscillator(), gain = audio.createGain(), t = audio.currentTime + delay;
+    osc.type = "square";
+    osc.frequency.setValueAtTime(freq, t);
+    osc.frequency.exponentialRampToValueAtTime(to, t + length);
+    gain.gain.setValueAtTime(volume, t);
+    gain.gain.exponentialRampToValueAtTime(1e-4, t + length);
+    osc.connect(gain).connect(audio.destination);
+    osc.start(t);
+    osc.stop(t + length);
+  }
+  function sound(event) {
+    if (event === "shot") note(260, 46, 0.14, 0.055);
+    if (event === "ping") note(820, 1200, 0.065, 0.018);
+    if (event === "boom") note(114, 24, 0.48, 0.12);
+    if (event === "select") note(490, 680, 0.1);
+    if (event === "win" || event === "lose") {
+      const tune = event === "win" ? [523, 659, 784, 1047] : [330, 277, 220, 165];
+      tune.forEach((f, i) => note(f, f, 0.27, 0.05, i * 0.115));
+    }
+  }
+  for (const el of document.querySelectorAll(".audio")) {
+    el.onclick = () => {
+      stats.sound = !stats.sound;
+      refresh();
+      enableAudio();
+      sound("select");
+    };
+  }
+  $("prev").onclick = () => setDifficulty(-1);
+  $("next").onclick = () => setDifficulty(1);
+  function setDifficulty(step2) {
+    stats.level = (stats.level + step2 + levels.length) % levels.length;
+    refresh();
+    enableAudio();
+    sound("select");
+  }
+  var game;
+  var turned = false;
+  var phase = "home";
+  var timer = 0;
+  var score = [0, 0];
+  var mapStart = 0;
+  var keys = /* @__PURE__ */ new Set();
+  var move = { x: 0, y: 0 };
+  var aim = { x: 0, y: 0 };
+  var mouseAim = null;
+  var mouseFire = false;
+  var tap = false;
+  function resetInput() {
+    keys.clear();
+    for (const v of [move, aim]) {
+      v.x = v.y = 0;
+      v.id = null;
+    }
+    mouseAim = null;
+    mouseFire = false;
+    tap = false;
+    $("stick").firstElementChild.style.transform = "";
+    $("fire").classList.remove("held");
+  }
+  function localVector(x, y) {
+    return turned ? { x: y, y: -x } : { x, y };
+  }
+  function controls() {
+    const key = (a, b) => Number(keys.has(a) || keys.has(b));
+    const dx = key("KeyD", "ArrowRight") - key("KeyA", "ArrowLeft");
+    const dy = key("KeyS", "ArrowDown") - key("KeyW", "ArrowUp");
+    const v = localVector(dx || move.x, dy || move.y);
+    const firing = aim.id != null || mouseFire || keys.has("Space") || tap;
+    let direction = null;
+    if (aim.id != null && Math.hypot(aim.x, aim.y) > 0.25) {
+      const a = localVector(aim.x, aim.y);
+      direction = Math.atan2(a.y, a.x);
+    } else if (mouseAim && (mouseFire || tap)) {
+      direction = Math.atan2(mouseAim.y - game.player.y, mouseAim.x - game.player.x);
+    }
+    tap = false;
+    return { ...v, fire: firing, aim: direction };
+  }
+  function bindPad(id, v) {
+    const el = $(id);
+    function drag(e) {
+      if (v.id !== e.pointerId) return;
+      const r = el.getBoundingClientRect(), limit = r.width * 0.32;
+      const x = e.clientX - v.originX, y = e.clientY - v.originY;
+      const len = Math.max(limit, Math.hypot(x, y));
+      v.x = x / len;
+      v.y = y / len;
+      if (v === move) el.firstElementChild.style.transform = "translate(" + limit * v.x + "px," + limit * v.y + "px)";
+    }
+    el.onpointerdown = (e) => {
+      if (v.id != null || phase !== "play") return;
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      v.id = e.pointerId;
+      const r = el.getBoundingClientRect();
+      v.originX = v === move ? r.left + r.width / 2 : e.clientX;
+      v.originY = v === move ? r.top + r.height / 2 : e.clientY;
+      if (v === aim) {
+        mouseAim = null;
+        tap = true;
+        el.classList.add("held");
+      }
+      drag(e);
+    };
+    el.onpointermove = drag;
+    el.onpointerup = el.onpointercancel = el.onlostpointercapture = (e) => {
+      if (v.id !== e.pointerId) return;
+      v.id = null;
+      v.x = v.y = 0;
+      if (v === move) el.firstElementChild.style.transform = "";
+      else el.classList.remove("held");
+    };
+  }
+  bindPad("stick", move);
+  bindPad("fire", aim);
+  function point(e) {
+    const r = field.getBoundingClientRect();
+    const x = (e.clientX - r.left) * field.width / r.width, y = (e.clientY - r.top) * field.height / r.height;
+    mouseAim = turned ? { x: y, y: H - x } : { x, y };
+  }
+  field.onpointerdown = (e) => {
+    if (phase !== "play") return;
+    point(e);
+    field.setPointerCapture(e.pointerId);
+    mouseFire = tap = true;
+  };
+  field.onpointermove = (e) => {
+    if (mouseFire) point(e);
+  };
+  field.onpointerup = field.onpointercancel = field.onlostpointercapture = () => {
+    mouseFire = false;
+  };
+  addEventListener("keydown", (e) => {
+    if (e.code === "Escape" && !panel.open && game) {
+      e.preventDefault();
+      pause();
+      return;
+    }
+    if (phase !== "play" || panel.open) return;
+    if (e.code === "Space" || e.code.startsWith("Arrow")) e.preventDefault();
+    if (e.code === "Space" && !e.repeat) tap = true;
+    keys.add(e.code);
+  });
+  addEventListener("keyup", (e) => keys.delete(e.code));
+  document.oncontextmenu = (e) => e.preventDefault();
+  function resize() {
+    paintVista($("vista"));
+    if (!game) return;
+    turned = matchMedia("(orientation:landscape)").matches;
+    field.width = turned ? H : W;
+    field.height = turned ? W : H;
+    const container = $("arena");
+    const scale = Math.min((container.clientWidth - 4) / field.width, (container.clientHeight - 18) / field.height);
+    field.style.width = field.width * scale + "px";
+    field.style.height = field.height * scale + "px";
+    resetInput();
+    render(field, game, turned);
+  }
+  resize();
+  addEventListener("resize", resize);
+  function modal(title, text, button = "\u77E5\u9053\u4E86", action, exit = false) {
+    panel.querySelector("h2").textContent = title;
+    $("message").innerHTML = text;
+    $("confirm").textContent = button;
+    $("back").hidden = !exit;
+    $("confirm").onclick = () => {
+      panel.close();
+      action?.();
+    };
+    panel.oncancel = (e) => {
+      e.preventDefault();
+      if (phase === "done") home();
+      else $("confirm").click();
+    };
+    panel.showModal();
+  }
+  $("record").onclick = () => modal("\u6211\u7684\u6218\u7EE9", "\u672C\u673A\u5DF2\u5B8C\u6210 " + stats.played + " \u573A\u5BF9\u6218<br>\u80DC\u5229 " + stats.wins + " \u573A\u3000\u80DC\u7387 " + (stats.played ? Math.round(stats.wins / stats.played * 100) : 0) + "%");
+  $("help").onclick = () => modal(
+    "\u73A9\u6CD5\u8BF4\u660E",
+    `<p><b>\u84DD\u65B9\u662F\u4F60</b>\uFF0C\u51FB\u4E2D\u7EA2\u65B9\u5373\u53EF\u5F97\u5206\uFF0C\u5148\u62FF 3 \u5206\u83B7\u80DC\u3002</p><p>\u5DE6\u624B\u62D6\u52A8\u6447\u6746\u79FB\u52A8\uFF0C\u53F3\u624B\u6309\u4F4F\u70AE\u5F39\u952E\u8FDE\u5C04\uFF0C\u62D6\u52A8\u53EF\u624B\u52A8\u7784\u51C6\u3002</p><p>\u89C6\u91CE\u5185\u81EA\u52A8\u7784\u51C6\uFF0C\u5426\u5219\u671D\u79FB\u52A8\u65B9\u5411\u5F00\u706B\u3002\u70AE\u5F39\u6700\u591A\u5B58\u5728 ${shotLifetime} \u79D2\uFF0C\u6700\u591A\u53CD\u5F39 ${maxBounces} \u6B21\uFF0C\u4E0D\u4F1A\u4F24\u5230\u81EA\u5DF1\u3002</p><p>\u666E\u901A\u96BE\u5EA6\u4E0B\uFF0C\u9996\u6B21\u51FB\u6BC1\u7535\u8111\u540E\uFF0C\u5B83\u4F1A\u4ECE\u4E0B\u4E00\u56DE\u5408\u8D77\u53D8\u5F3A\uFF0C\u76F4\u5230\u672C\u5C40\u7ED3\u675F\u3002</p><p>\u7535\u8111\u7AEF\u7528\u65B9\u5411\u952E\u6216 WASD \u79FB\u52A8\uFF0C\u7A7A\u683C\u8FDE\u5C04\uFF0C\u9F20\u6807\u6309\u4F4F\u7784\u51C6\u5F00\u706B\u3002</p>`
+  );
+  function home() {
+    panel.close();
+    phase = "home";
+    game = null;
+    resetInput();
+    $("home").hidden = false;
+    $("battle").hidden = true;
+  }
+  function scores() {
+    $("myScore").textContent = score[0];
+    $("botScore").textContent = score[1];
+  }
+  function startRound() {
+    const round = score[0] + score[1];
+    game = newRound(mapStart + round, stats.level, score[0]);
+    paintMap(game);
+    $("round").textContent = "\u7B2C " + (round + 1) + " \u56DE\u5408";
+    $("mode").textContent = game.adapted ? "\u7535\u8111\u5F3A\u5316" : levels[stats.level];
+    $("notice").hidden = true;
+    phase = "play";
+    resize();
+  }
+  function start() {
+    score = [0, 0];
+    scores();
+    enableAudio();
+    sound("select");
+    $("home").hidden = true;
+    $("battle").hidden = false;
+    mapStart = Math.floor(Math.random() * 4);
+    startRound();
+  }
+  $("start").onclick = start;
+  $("back").onclick = home;
+  function pause() {
+    if (!game || panel.open || phase === "done") return;
+    const last2 = phase;
+    phase = "pause";
+    resetInput();
+    modal("\u5DF2\u6682\u505C", levels[stats.level] + "\u96BE\u5EA6\u3000\xB7\u3000\u5148\u5F97 3 \u5206\u83B7\u80DC", "\u7EE7\u7EED\u5BF9\u6218", () => {
+      phase = last2;
+      enableAudio();
+    }, true);
+  }
+  $("stop").onclick = pause;
+  addEventListener("blur", pause);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) pause();
+  });
+  function finish() {
+    phase = "done";
+    const won = score[0] === 3;
+    stats.played++;
+    if (won) stats.wins++;
+    refresh();
+    sound(won ? "win" : "lose");
+    modal(won ? "\u5BF9\u6218\u80DC\u5229\uFF01" : "\u60DC\u8D25\u4E00\u5C40", levels[stats.level] + "\u96BE\u5EA6\u3000" + score.join(" \u6BD4 "), "\u518D\u6765\u4E00\u5C40", start, true);
+  }
+  function step(dt) {
+    if (phase !== "play" && phase !== "between") return;
+    tick(game, controls(), dt);
+    game.events.forEach(sound);
+    game.events.length = 0;
+    if (phase === "between") {
+      timer -= dt;
+      if (timer <= 0) {
+        if (score.includes(3)) finish();
+        else startRound();
+      }
+    } else if (game.winner !== null) {
+      score[game.winner]++;
+      scores();
+      phase = "between";
+      timer = 1.45;
+      resetInput();
+      $("notice").textContent = game.winner ? "\u7535\u8111\u5F97\u5206" : "\u6211\u65B9\u5F97\u5206";
+      $("notice").hidden = false;
+    }
+  }
+  var last = 0;
+  var acc = 0;
+  function frame(time) {
+    acc += Math.min((time - last) / 1e3, 0.06);
+    last = time;
+    while (acc >= 1 / 120) {
+      step(1 / 120);
+      acc -= 1 / 120;
+    }
+    if (phase === "play" || phase === "between") render(field, game, turned);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
